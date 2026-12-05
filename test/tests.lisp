@@ -5,6 +5,53 @@
 
 (define-test suite)
 
+(declaim (ftype (function () (values list &optional)) reference-definitions))
+(defun reference-definitions ()
+  (let ((reference (asdf:system-relative-pathname "cl-stb-vorbis" "test/reference.c"))
+        (markers (ppcre:create-scanner "(?m)^#[ \\t]+([0-9]+)[ \\t]+\"([^\"]+)\"[^\\n]*\\n"))
+        (definition (ppcre:create-scanner
+                     "(?m)^[A-Za-z_]\\w*(?:[ \\t]+[A-Za-z_]\\w*)*[ \\t*]+([A-Za-z_]\\w*)[ \\t]*\\([^{};]*?\\)\\s*\\{"))
+        (allocation-functions '("make_block_array" "setup_malloc" "setup_free"
+                                "setup_temp_malloc" "setup_temp_free" "vorbis_alloc")))
+    (declare (type pathname reference) (type function markers definition) (type list allocation-functions))
+    ;; Preprocess the same translation unit as the CFFI reference. Compiler
+    ;; line markers select the system stb file and preserve its original lines.
+    (uiop:with-temporary-file (:pathname preprocessed :type "i")
+      (cffi-toolchain:cc-compile preprocessed (list reference) '("-std=gnu99" "-E"))
+      (let ((text (uiop:read-file-string preprocessed)) (result nil))
+        (declare (type string text) (type list result))
+        (loop :for bounds :of-type list :on (ppcre:all-matches markers text) :by #'cddr
+              :for start :of-type fixnum := (first bounds)
+              :for end :of-type fixnum := (second bounds)
+              :for next :of-type fixnum := (or (third bounds) (length text)) :do
+                (ppcre:register-groups-bind (line path) (markers text :start start :end end)
+                  (when (and (not (char= (char path 0) #\<))
+                             (string= (file-namestring path) "stb_vorbis.c"))
+                    (loop :with base-line :of-type fixnum := (parse-integer line)
+                          :for span :of-type list :on (ppcre:all-matches definition text :start end :end next) :by #'cddr
+                          :for match :of-type fixnum := (first span) :do
+                            (ppcre:register-groups-bind (name) (definition text :start match :end (second span))
+                              (unless (member name allocation-functions :test #'string=)
+                                (push (list (+ base-line (count #\Newline text :start end :end match))
+                                            name (substitute #\- #\_ name)) result)))))))
+        (nreverse result)))))
+
+(define-test source-function-correspondence
+  :parent suite
+  (let* ((source (uiop:read-file-string (asdf:system-relative-pathname "cl-stb-vorbis" "package.lisp")))
+         (annotations (ppcre:create-scanner
+                       "(?m)^;; stb_vorbis\\.c:([0-9]+) ([A-Za-z_]\\w*)\\n\\(declaim \\(ftype [^;]*?\\n\\(defun ([A-Za-z0-9-]+)[ \\t]"))
+         (expected (reference-definitions))
+         (actual (loop :for bounds :of-type list :on (ppcre:all-matches annotations source) :by #'cddr
+                       :collect (ppcre:register-groups-bind (line c-name lisp-name)
+                                    (annotations source :start (first bounds) :end (second bounds))
+                                  (list (parse-integer line) c-name lisp-name)))))
+    (declare (type string source) (type function annotations) (type list expected actual))
+    (true expected "The system stb_vorbis.c contains active definitions")
+    (is equal expected actual "Original line numbers, C names and Lisp names in source order")
+    (is = (length actual) (length (ppcre:all-matches-as-strings "(?m)^\\(defun " source))
+        "Every Lisp DEFUN has a reference annotation")))
+
 (cffi:defcfun ("stb_vorbis_open_memory" c-open) :pointer
   (data :pointer) (length :int) (error :pointer) (allocation :pointer))
 (cffi:defcfun ("stb_vorbis_close" c-close) :void (f :pointer))

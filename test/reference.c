@@ -1,5 +1,4 @@
-#define STB_VORBIS_HEADER_ONLY
-#include "stb_vorbis.c"
+#include <stb/stb_vorbis.c>
 
 /* Leave structure returns on the C side of the FFI boundary. */
 int reference_channels(stb_vorbis *f) { return stb_vorbis_get_info(f).channels; }

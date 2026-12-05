@@ -1,30 +1,21 @@
 (in-package #:asdf-user)
 
-(defclass stb-reference-library (asdf:source-file)
-  ((bridge :initarg :bridge :reader stb-reference-bridge)))
+(defclass stb-reference-library (asdf:source-file) ())
 
 (defmethod asdf:source-file-type ((c stb-reference-library) (parent asdf:module))
   "c")
 
-(defmethod asdf:input-files ((op asdf:compile-op) (c stb-reference-library))
-  (append (call-next-method)
-          (list (merge-pathnames (stb-reference-bridge c) (asdf:component-pathname c)))))
-
 (defmethod asdf:output-files ((op asdf:compile-op) (c stb-reference-library))
-  (destructuring-bind (source bridge) (asdf:input-files op c)
+  (let ((source (asdf:component-pathname c)))
     (list (make-pathname :type #+darwin "dylib" #+windows "dll" #-(or darwin windows) "so" :defaults source)
-          (make-pathname :type "o" :defaults source)
-          (make-pathname :type "o" :defaults bridge))))
+          (make-pathname :type "o" :defaults source))))
 
 (defmethod asdf:perform ((op asdf:compile-op) (c stb-reference-library))
-  (destructuring-bind (library source-object bridge-object) (asdf:output-files op c)
-    (destructuring-bind (source bridge) (asdf:input-files op c)
-      (let ((flags '("-std=gnu99" "-O3" "-ffp-contract=off")))
-        (ensure-directories-exist library)
-        (uiop:symbol-call :cffi-toolchain :cc-compile source-object (list source) flags)
-        (uiop:symbol-call :cffi-toolchain :cc-compile bridge-object (list bridge) flags)
-        (uiop:symbol-call :cffi-toolchain :link-shared-library library
-                          (list source-object bridge-object "-lm"))))))
+  (destructuring-bind (library object) (asdf:output-files op c)
+    (ensure-directories-exist library)
+    (uiop:symbol-call :cffi-toolchain :cc-compile object (asdf:input-files op c)
+                      '("-std=gnu99" "-O3" "-ffp-contract=off"))
+    (uiop:symbol-call :cffi-toolchain :link-shared-library library (list object "-lm"))))
 
 (defmethod asdf:perform ((op asdf:load-op) (c stb-reference-library))
   (uiop:symbol-call :cffi :load-foreign-library
@@ -38,11 +29,10 @@
   :in-order-to ((asdf:test-op (asdf:test-op "cl-stb-vorbis/test"))))
 
 (asdf:defsystem "cl-stb-vorbis/test"
-  :depends-on ("cl-stb-vorbis" "cffi" "cffi-toolchain" "parachute")
+  :depends-on ("cl-stb-vorbis" "cffi" "cffi-toolchain" "cl-ppcre" "parachute")
   :pathname "test/"
-  :components ((stb-reference-library "stb_vorbis" :bridge "reference.c")
-               (:file "tests" :depends-on ("stb_vorbis"))
-               (:static-file "reference.c")
+  :components ((stb-reference-library "reference")
+               (:file "tests" :depends-on ("reference"))
                (:static-file "mono.ogg")
                (:static-file "stereo.ogg")
                (:static-file "continued.ogg")
