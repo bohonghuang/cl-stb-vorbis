@@ -51,8 +51,21 @@
     (declare (type string source) (type function annotations) (type list expected actual))
     (true expected "The system stb_vorbis.c contains active definitions")
     (is equal expected actual "Original line numbers, C names and Lisp names in source order")
-    (is = (length actual) (length (ppcre:all-matches-as-strings "(?m)^\\(defun " source))
-        "Every Lisp DEFUN has a reference annotation")))
+    (let ((*package* (find-package :cl-stb-vorbis))
+          (*read-eval* nil)
+          (declared (make-hash-table :test 'equal)))
+      (with-input-from-string (stream source)
+        (let ((missing
+                (loop :for form := (read stream nil stream) :until (eq form stream)
+                      :when (and (consp form) (eq (first form) 'declaim)) :do
+                        (dolist (declaration (rest form))
+                          (when (eq (first declaration) 'ftype)
+                            (dolist (name (cddr declaration))
+                              (setf (gethash name declared) t))))
+                      :when (and (consp form) (eq (first form) 'defun)
+                                 (not (gethash (second form) declared)))
+                        :collect (second form))))
+          (is equal nil missing "Every Lisp DEFUN has a prior FTYPE declaration"))))))
 
 (cffi:defcfun ("stb_vorbis_open_memory" c-open) :pointer
   (data :pointer) (length :int) (error :pointer) (allocation :pointer))
