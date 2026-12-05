@@ -2,6 +2,7 @@
   (:use #:cl #:alexandria #:parachute)
   (:shadowing-import-from #:alexandria #:featurep #:of-type)
   (:local-nicknames (#:v #:cl-stb-vorbis)))
+
 (in-package #:cl-stb-vorbis/test)
 
 (define-test suite)

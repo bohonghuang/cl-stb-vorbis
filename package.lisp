@@ -3,6 +3,7 @@
 
 (defpackage #:cl-stb-vorbis
   (:use #:cl #:alexandria)
+  (:nicknames #:stb-vorbis)
   (:shadow #:error)
   (:export #:decoder #:info #:info-channels #:info-sample-rate #:info-max-frame-size
            #:comments #:comments-vendor #:comments-list
@@ -17,9 +18,8 @@
            #:stb-vorbis-get-samples-short #:stb-vorbis-get-samples-short-interleaved
            #:stb-vorbis-seek-start #:stb-vorbis-seek-frame #:stb-vorbis-seek #:stb-vorbis-stream-length-in-samples
            #:stb-vorbis-stream-length-in-seconds #:stb-vorbis-decode-memory #:stb-vorbis-decode-filename))
-(in-package #:cl-stb-vorbis)
 
-(declaim (optimize (speed 3) (safety 2) (debug 1)))
+(in-package #:cl-stb-vorbis)
 
 (deftype octets () '(simple-array (unsigned-byte 8) (*)))
 (deftype shorts () '(simple-array (signed-byte 16) (*)))
