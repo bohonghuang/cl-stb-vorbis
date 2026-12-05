@@ -2,9 +2,8 @@
 ;;;; Source locations refer to upstream stb_vorbis.c v1.22.
 
 (defpackage #:cl-stb-vorbis
-  (:use #:cl)
+  (:use #:cl #:alexandria)
   (:shadow #:error)
-  (:import-from #:alexandria #:clamp #:define-constant)
   (:export #:decoder #:info #:info-channels #:info-sample-rate #:info-max-frame-size
            #:comments #:comments-vendor #:comments-list
            #:frame #:frame-channels #:frame-start #:frame-count #:frame-bytes-consumed
@@ -407,7 +406,8 @@
         (declare (type (unsigned-byte 5) n) (type (integer 0 16) classes) (type octets parts))
         (loop :for i :of-type fixnum :below n
               :for p :of-type (unsigned-byte 4) := (get-bits r 4) :do
-                (setf (aref parts i) p classes (max classes (1+ p))))
+                (setf (aref parts i) p)
+                (maxf classes (1+ p)))
         (let ((dimensions (make-array classes :element-type '(unsigned-byte 8)))
               (subclasses (make-array classes :element-type '(unsigned-byte 8)))
               (masters (make-array classes :element-type '(unsigned-byte 8) :initial-element 0))
@@ -747,7 +747,7 @@
      (locally
       (loop :with capacity :of-type idx := (length (the (or floats shorts) (svref destination 0)))
             :for c :of-type fixnum :from 1 :below channels :do
-              (setf capacity (min capacity (length (the (or floats shorts) (svref destination c)))))
+              (minf capacity (length (the (or floats shorts) (svref destination c))))
             :finally (return capacity)))))
 
 (defmacro read-samples (f dest channels samples short-p interleaved-p)
@@ -1620,8 +1620,8 @@
         (declare (type (integer -1 #xffffffff) granule))
         (cond ((and (>= current 0) (logbitp 2 (ogg-flags state))
                     (< granule (ldb (byte 32 0) (+ current (- end left)))))
-               (setf end (min end (+ left (max 0 (- granule current))))
-                     current (ldb (byte 32 0) (+ current end)) truncated t))
+               (minf end (+ left (max 0 (- granule current))))
+               (setf current (ldb (byte 32 0) (+ current end)) truncated t))
               (t (setf current (ldb (byte 32 0) (- granule (- n2 left))))))))
     (when (and (>= current 0) (not truncated))
       (setf current (ldb (byte 32 0) (+ current (- right left)))))
@@ -1704,7 +1704,7 @@
       (error 34))
     (unless (= (aref data (+ start 27)) 30)
       (when (and (= (aref data (+ start 27)) 64) (<= (+ start 36) end)
-                 (equalp (subseq data (+ start 28) (+ start 36)) #(102 105 115 104 101 97 100 0)))
+                 (starts-with-subseq #(102 105 115 104 101 97 100 0) data :start2 (+ start 28)))
         (error 38))
       (error 34))
     (unless (start-packet f data start end) (error 10))
@@ -1736,18 +1736,19 @@
             (loop :for i :of-type fixnum :below (length floors) :do
               (let ((floor (read-floor r (length books))))
                 (declare (type floor1 floor))
-                (setf (svref floors i) floor floor-size (max floor-size (length (floor1-x floor))))))
+                (setf (svref floors i) floor)
+                (maxf floor-size (length (floor1-x floor)))))
             (let ((residues (make-array (1+ (get-bits r 6)))))
               (declare (type simple-vector residues))
               (loop :for i :of-type fixnum :below (length residues) :do
                 (let* ((residue (read-residue r books))
                        (limit (if (= 2 (residue-kind residue)) n1 (ash n1 -1))))
                   (declare (type residue residue) (type fixnum limit))
-                  (setf (svref residues i) residue
-                        class-size (max class-size
-                                        (truncate (- (min limit (residue-end residue))
-                                                     (min limit (residue-begin residue)))
-                                                  (residue-part-size residue))))))
+                  (setf (svref residues i) residue)
+                  (maxf class-size
+                        (truncate (- (min limit (residue-end residue))
+                                     (min limit (residue-begin residue)))
+                                  (residue-part-size residue)))))
               (let ((mappings (make-array (1+ (get-bits r 6)))))
                 (declare (type simple-vector mappings))
                 (loop :for i :of-type fixnum :below (length mappings) :do
@@ -1769,7 +1770,7 @@
 ;; stb_vorbis.c:4208 vorbis_deinit
 (declaim (ftype (function (decoder) (values null &optional)) vorbis-deinit))
 (defun vorbis-deinit (f)
-    (when (decoder-stream f) (close (decoder-stream f)))
+    (when-let (stream (decoder-stream f)) (close stream))
     (setf (decoder-closed-p f) t (decoder-stream f) nil
           (decoder-data f) +empty-octets+ (decoder-packet f) +empty-octets+
           (bit-reader-data (decoder-reader f)) +empty-octets+
@@ -1938,9 +1939,8 @@ On VORBIS-ERROR code 1, retry from START with a larger chunk."
 ;; stb_vorbis.c:4643 get_seek_page_info
 (declaim (ftype (function (octets idx idx) (values (or null probed-page) &optional)) get-seek-page-info))
 (defun get-seek-page-info (data at end)
-  (let ((next (ogg-page-end data at end)))
-    (declare (type (or null idx) next))
-    (when next (make-probed-page :start at :end next :sample (get32 data (+ at 6))))))
+  (when-let (next (ogg-page-end data at end))
+    (make-probed-page :start at :end next :sample (get32 data (+ at 6)))))
 
 ;; stb_vorbis.c:4675 go_to_page_before
 (declaim (ftype (function (octets idx idx idx) (values (or null idx) &optional)) go-to-page-before))
@@ -2143,17 +2143,14 @@ buffers are borrowed; valid samples start at FRAME-START and number FRAME-COUNT.
 (declaim (ftype (function (stream idx &key (:close-on-close boolean)) (values decoder &optional)) stb-vorbis-open-file-section))
 (defun stb-vorbis-open-file-section (stream length &key (close-on-close nil))
   "Buffer LENGTH bytes from the current position of a binary input stream."
-  (let ((success nil))
-    (declare (type boolean success))
-    (unwind-protect
-         (let* ((data (make-array length :element-type '(unsigned-byte 8)))
-                (end (read-sequence data stream))
-                (f (stb-vorbis-open-memory data :end end)))
-           (declare (type octets data) (type idx end) (type decoder f))
-           (when close-on-close (setf (decoder-stream f) stream))
-           (setf success t)
-           f)
-      (when (and close-on-close (not success)) (close stream)))))
+  (unwind-protect-case ()
+      (let* ((data (make-array length :element-type '(unsigned-byte 8)))
+             (end (read-sequence data stream))
+             (f (stb-vorbis-open-memory data :end end)))
+        (declare (type octets data) (type idx end) (type decoder f))
+        (when close-on-close (setf (decoder-stream f) stream))
+        f)
+    (:abort (when close-on-close (close stream)))))
 
 ;; stb_vorbis.c:5073 stb_vorbis_open_file
 (declaim (ftype (function (stream &key (:close-on-close boolean)) (values decoder &optional)) stb-vorbis-open-file))

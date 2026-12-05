@@ -29,7 +29,7 @@
   :in-order-to ((asdf:test-op (asdf:test-op "cl-stb-vorbis/test"))))
 
 (asdf:defsystem "cl-stb-vorbis/test"
-  :depends-on ("cl-stb-vorbis" "cffi" "cffi-toolchain" "cl-ppcre" "parachute")
+  :depends-on ("cl-stb-vorbis" "alexandria" "cffi" "cffi-toolchain" "cl-ppcre" "parachute")
   :pathname "test/"
   :components ((stb-reference-library "reference")
                (:file "tests" :depends-on ("reference"))

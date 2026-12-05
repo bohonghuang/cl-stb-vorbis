@@ -1,5 +1,6 @@
 (defpackage #:cl-stb-vorbis/test
-  (:use #:cl #:parachute)
+  (:use #:cl #:alexandria #:parachute)
+  (:shadowing-import-from #:alexandria #:featurep #:of-type)
   (:local-nicknames (#:v #:cl-stb-vorbis)))
 (in-package #:cl-stb-vorbis/test)
 
@@ -101,8 +102,7 @@
       bytes)))
 
 (defmacro with-reference-input ((pointer bytes) &body body)
-  (let ((data (gensym)))
-    (declare (type symbol data))
+  (with-gensyms (data)
     `(let ((,data ,bytes))
        (declare (type (simple-array (unsigned-byte 8) (*)) ,data))
        (cffi:with-foreign-object (,pointer :uint8 (length ,data))
@@ -111,8 +111,7 @@
          ,@body))))
 
 (defmacro with-decoders ((lisp c bytes &rest keys) &body body)
-  (let ((data (gensym)) (pointer (gensym)) (error (gensym)))
-    (declare (type symbol data pointer error))
+  (with-gensyms (data pointer error)
     `(let ((,data ,bytes))
        (declare (type (simple-array (unsigned-byte 8) (*)) ,data))
        (with-reference-input (,pointer ,data)
@@ -132,14 +131,14 @@
 (defun float-delta (data reference start count)
   (loop :with delta :of-type single-float := 0f0
         :for i :of-type fixnum :below count :for at :of-type fixnum :from start :do
-          (setf delta (max delta (abs (- (aref data at) (cffi:mem-aref reference :float i)))))
+          (maxf delta (abs (- (aref data at) (cffi:mem-aref reference :float i))))
         :finally (return delta)))
 
 (declaim (ftype (function ((simple-array (signed-byte 16) (*)) t fixnum) (values fixnum &optional)) short-delta))
 (defun short-delta (data reference count)
   (loop :with delta :of-type fixnum := 0
         :for i :of-type fixnum :below count :do
-          (setf delta (max delta (abs (- (aref data i) (cffi:mem-aref reference :int16 i)))))
+          (maxf delta (abs (- (aref data i) (cffi:mem-aref reference :int16 i))))
         :finally (return delta)))
 
 (declaim (ftype (function (v:frame t fixnum fixnum) (values single-float &optional)) frame-delta))
@@ -175,7 +174,7 @@
                   (unless (= (c-offset c) (v:stb-vorbis-get-file-offset f)) (setf offsets nil))
                   (when (zerop n) (loop-finish))
                   (incf total n)
-                  (setf delta (max delta (frame-delta frame (cffi:mem-ref output :pointer) channels n)))))
+                  (maxf delta (frame-delta frame (cffi:mem-ref output :pointer) channels n))))
         (true shape name)
         (true offsets name)
         (is = (c-length c) total name)
@@ -298,7 +297,7 @@
                                  (setf ok nil) (loop-finish))
                                (when (plusp count)
                                  (incf total count)
-                                 (setf delta (max delta (frame-delta frame (cffi:mem-ref out :pointer) 2 count))))
+                                 (maxf delta (frame-delta frame (cffi:mem-ref out :pointer) 2 count)))
                                (cond ((plusp n) (incf index n) (setf window 29))
                                      ((= end (length data)) (loop-finish))
                                      (t (incf window 179)))))
