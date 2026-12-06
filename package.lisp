@@ -901,17 +901,20 @@
                    (if (<= (expt mid dimensions) entries) (setf low mid) (setf high mid)))
                :finally (return low)))))
 
+;; PI is a LONG-FLOAT, which need not be a DOUBLE-FLOAT.
+(defconstant +double-float-pi+ (float pi 1d0))
+
 ;; stb_vorbis.c:1254 compute_twiddle_factors
 (declaim (ftype (function (small floats floats floats) (values null &optional)) compute-twiddle-factors))
 (defun compute-twiddle-factors (n a b c)
   (loop :for j :of-type small :from 0 :below (ash n -1) :by 2
-        :for theta :of-type double-float := (/ (* 2d0 j pi) n)
-        :for phi :of-type double-float := (/ (* (1+ j) pi) n 2d0) :do
+        :for theta :of-type double-float := (/ (* 2d0 j +double-float-pi+) n)
+        :for phi :of-type double-float := (/ (* (1+ j) +double-float-pi+) n 2d0) :do
           (setf (aref a j) (float (cos theta) 1f0) (aref a (1+ j)) (float (- (sin theta)) 1f0)
                 (aref b j) (* 0.5f0 (float (cos phi) 1f0))
                 (aref b (1+ j)) (* 0.5f0 (float (sin phi) 1f0))))
   (loop :for j :of-type small :from 0 :below (ash n -2) :by 2
-        :for theta :of-type double-float := (/ (* 2d0 (1+ j) pi) n) :do
+        :for theta :of-type double-float := (/ (* 2d0 (1+ j) +double-float-pi+) n) :do
           (setf (aref c j) (float (cos theta) 1f0) (aref c (1+ j)) (float (- (sin theta)) 1f0)))
   nil)
 
@@ -919,8 +922,8 @@
 (declaim (ftype (function (small floats) (values null &optional)) compute-window))
 (defun compute-window (n window)
   (loop :for i :of-type small :below (ash n -1)
-        :for s :of-type single-float := (float (sin (* (/ (+ i 0.5d0) (ash n -1)) 0.5d0 pi)) 1f0)
-        :do (setf (aref window i) (float (sin (* 0.5d0 pi (square s))) 1f0)))
+        :for s :of-type single-float := (float (sin (* (/ (+ i 0.5d0) (ash n -1)) 0.5d0 +double-float-pi+)) 1f0)
+        :do (setf (aref window i) (float (sin (* 0.5d0 +double-float-pi+ (square s))) 1f0)))
   nil)
 
 ;; stb_vorbis.c:1278 compute_bitreverse

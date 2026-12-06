@@ -24,4 +24,4 @@ Full in-memory decode of `test/stereo.ogg` (2.4 seconds, stereo, 48 kHz) to inte
 | CCL 1.13 | 28.29 | 15.29× |
 | ECL 26.5.5 | — | — |
 
-ECL did not produce a timing: the benchmark signaled `FLOATING-POINT-INVALID-OPERATION` before completing its first timed batch. These figures represent one fixture, not a general throughput claim. The Lisp optimization settings were used for this benchmark, not prescribed for decoding untrusted input.
+ECL was not timed in this run: the benchmark hit a decoder portability bug that has since been fixed. These figures represent one fixture, not a general throughput claim. The Lisp optimization settings were used for this benchmark, not prescribed for decoding untrusted input.
