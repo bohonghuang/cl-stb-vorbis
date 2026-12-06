@@ -19,9 +19,9 @@ Full in-memory decode of `test/stereo.ogg` (2.4 seconds, stereo, 48 kHz) to inte
 
 | Implementation | ms/decode | Time relative to C |
 | --- | ---: | ---: |
-| Original C, GCC 16.2.1 | 1.85 | 1.00× |
-| SBCL 2.6.10 | 3.67 | 1.98× |
-| CCL 1.13 | 28.29 | 15.29× |
-| ECL 26.5.5 | — | — |
+| Original C, GCC 16.2.1 | 1.87 | 1.00× |
+| SBCL 2.6.10 | 3.67 | 1.96× |
+| CCL 1.13 | 29.74 | 15.92× |
+| ECL 26.5.5 | 152.17 | 81.44× |
 
-ECL was not timed in this run: the benchmark hit a decoder portability bug that has since been fixed. These figures represent one fixture, not a general throughput claim. The Lisp optimization settings were used for this benchmark, not prescribed for decoding untrusted input.
+These figures represent one fixture, not a general throughput claim. The Lisp optimization settings were used for this benchmark, not prescribed for decoding untrusted input.
